@@ -64,10 +64,22 @@ jobs:
   deploy-ftp:
     needs: build
     runs-on: ubuntu-latest
-    environment:
-      name: akartapanis.com
-      url: https://akartapanis.com/
     steps:
+      # Fails fast with a clear message if the repository secrets
+      # (Settings > Secrets and variables > Actions) aren't reaching the job.
+      # Only reports whether each is set; never prints values.
+      - name: Check FTP secrets are available
+        env:
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          ok=1
+          for v in FTP_USERNAME FTP_PASSWORD; do
+            if [ -z "${!v}" ]; then echo "::error::$v is empty or not visible to this workflow"; ok=0
+            else echo "$v is set"; fi
+          done
+          [ "$ok" = 1 ]
+
       - name: Download built site
         uses: actions/download-artifact@v4
         with:

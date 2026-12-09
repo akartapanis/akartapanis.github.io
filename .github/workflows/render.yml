@@ -70,13 +70,15 @@ jobs:
       # Only reports whether each is set; never prints values.
       - name: Check FTP secrets are available
         env:
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          if [ -z "$FTP_PASSWORD" ]; then
-            echo "::error::Repository secret FTP_PASSWORD is missing (Settings > Secrets and variables > Actions)"
-            exit 1
-          fi
-          echo "FTP_PASSWORD is set"
+          ok=1
+          for v in FTP_USERNAME FTP_PASSWORD; do
+            if [ -z "${!v}" ]; then echo "::error::Repository secret $v is missing (Settings > Secrets and variables > Actions)"; ok=0
+            else echo "$v is set"; fi
+          done
+          [ "$ok" = 1 ]
 
       - name: Download built site
         uses: actions/download-artifact@v4
@@ -90,7 +92,7 @@ jobs:
           server: ftp.akartapanis.com
           port: 21
           protocol: ftps
-          username: akartapa
+          username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           local-dir: ./_site/
           server-dir: /domains/akartapanis.com/public_html/

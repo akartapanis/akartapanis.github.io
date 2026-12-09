@@ -12,7 +12,9 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  # Don't cancel a run mid-upload; a half-finished FTP sync leaves the live
+  # site inconsistent. A newer push simply queues behind it.
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -46,6 +48,42 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+
+      # Plain copy of the same built files for the FTP job below.
+      - name: Upload site for FTP deploy
+        uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: _site
+          include-hidden-files: true   # keep .htaccess
+          retention-days: 1
+
+  # Publish the built site to akartapanis.com (separate host) over FTPS.
+  # Only changed files are uploaded; files on the server that aren't part of
+  # the build are left alone (no deletions).
+  deploy-ftp:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: akartapanis.com
+      url: https://akartapanis.com/
+    steps:
+      - name: Download built site
+        uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: _site
+
+      - name: Deploy to akartapanis.com via FTPS
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ftp.akartapanis.com
+          port: 21
+          protocol: ftps
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          local-dir: ./_site/
+          server-dir: /domains/akartapanis.com/public_html/
 
   deploy:
     needs: build
